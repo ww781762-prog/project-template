@@ -1,0 +1,51 @@
+---
+description: Vue3 + Vben 前端开发规范（web-antd）
+globs: frontend/**/*.{vue,ts,tsx,mts}
+alwaysApply: false
+---
+# 前端开发规则（Vue3 + Vben）
+
+## 技术栈与基础约束
+
+- 使用 Vue3 + TypeScript + Pinia + Vue Router，组件统一使用 `<script lang="ts" setup>`。
+- 包管理器固定为 `pnpm`，禁止使用 npm/yarn；Node 版本需满足 `>=20.19.0`。
+- 优先复用 `@vben/*` 包能力（`@vben/request`、`@vben/stores`、`@vben/preferences` 等），避免重复造轮子。
+- 导入路径优先使用 `#/` 别名（映射 `apps/web-antd/src`），避免深层相对路径。
+- 允许按需求修改框架代码，但必须优先采用最小改动原则，并同步评估影响范围（路由、权限、状态、构建）与补齐测试。
+
+## 目录与职责约定
+
+- 页面放在 `frontend/apps/web-antd/src/views`，按业务域分层组织，避免单文件臃肿。
+- API 类型与请求封装放在 `src/api`；页面/组件不得直接拼接请求细节。
+- 路由模块放在 `src/router/routes/modules`，每个模块默认导出 `RouteRecordRaw[]`。
+- 全局偏好与产品配置集中在 `src/preferences.ts`，不要在页面中硬编码同类配置。
+- 测试目录统一使用：`src/__tests__/unit/`（单测）、`src/__tests__/integration/`（集成）、`apps/web-antd/e2e/`（E2E）。
+
+## API 与认证规则
+
+- 所有业务请求通过 `requestClient`（`src/api/request.ts`）发起，保持统一拦截器链。
+- 认证请求需沿用 `Authorization: Bearer <token>` 与 `Accept-Language` 请求头策略。
+- 后端响应按统一结构处理（`code`/`data`），不要在业务页面重复解析通用协议。
+- Token 过期、刷新、登出流程统一走 `store/auth` 与请求拦截器，不在页面层分散实现。
+
+## 状态管理与路由守卫
+
+- Store 使用组合式写法：`defineStore('xxx', () => {})`；状态更新保持可读、单一职责。
+- 权限与动态路由生成统一在 `src/router/guard.ts` 与 `src/router/access.ts`，页面层不做权限路由拼装。
+- 登录跳转与重定向逻辑统一遵循现有守卫实现，避免新增旁路逻辑导致状态不一致。
+
+## i18n、错误处理与代码质量
+
+- 用户可见文本优先走 `#/locales` 的 `$t`，避免新增硬编码文案（演示数据除外）。
+- 禁止新增 `console.log`；错误提示走统一 UI 反馈（`message`/`notification`）并保留上下文。
+- 业务异常要可恢复、可定位；不要吞错。必要时封装错误分支并记录关键信息。
+- 变更前后必须执行：`pnpm lint`、`pnpm check:type`；涉及逻辑变更补充 `vitest` 单测。
+
+## 测试与交付要求
+
+- 采用 TDD：先写失败测试（RED）再实现（GREEN），最后重构（REFACTOR）。
+- 测试类型必须覆盖：单元测试（Vitest）、集成测试（API/状态流）、E2E（Playwright 关键流程）。
+- 前端模块总体覆盖率目标不低于 80%；新增功能需同步补齐对应测试。
+- 测试文件命名统一：`*.test.ts` / `*.spec.ts`；Vue 组件测试建议使用 `*.spec.ts`。
+- 页面/组件相关测试优先就近放置（同目录 `__tests__`），跨模块公共测试放在 `src/__tests__/unit/`。
+- 集成测试按业务域拆分子目录（如 `auth/`、`router/`、`store/`），避免单文件聚合过多场景。

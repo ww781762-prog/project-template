@@ -1,0 +1,120 @@
+---
+globs: backend/**/*.*
+alwaysApply: false
+---
+# Go 后端项目开发规范
+
+## 架构规则
+
+本项目采用三层架构：API 层 → 业务层（Biz）→ 数据层（Data），依赖方向从外到内。
+
+- API 层（`internal/api/`）：仅处理 HTTP 请求解析、参数绑定校验、调用 Biz 层、返回响应。禁止在 API 层直接操作数据库或包含业务逻辑。每个 Handler 方法控制在 50 行以内。
+- 业务层（`internal/biz/`）：所有业务逻辑的唯一存放地。不依赖 Gin Context，不处理 HTTP 协议。通过接口依赖数据层（接口定义在 `internal/biz/interface.go`）。负责 Request → Model 和 Model → Response 的转换。事务管理在此层完成。
+- 数据层（`internal/data/`）：实现 Biz 层定义的 Repository 接口。只做数据存取，禁止包含业务判断。缓存逻辑在此层实现，业务层无需感知数据来源。
+
+## 模型规则
+
+项目只有两类模型，不使用 DDD：
+- **Request/Response**（`internal/api/request/`、`internal/api/response/`）：API 传输用，带 `json` 和 `binding` 标签
+- **Model**（`internal/data/model/`）：数据库映射用，带 `gorm` 标签。所有 Model 必须嵌入 BaseModel 或包含 id、created_at、updated_at、deleted_at 审计字段
+
+数据流：`Request → Model → 数据库 → Model → Response`
+
+## 目录结构
+
+```
+cmd/app_server/          # 程序入口，仅初始化代码
+configs/                 # 配置文件（YAML）
+internal/
+  api/v1/               # Handler 层，按版本分组
+  api/request/          # 请求参数结构体
+  api/response/         # 响应结构体（含统一响应封装）
+  biz/                  # 业务逻辑 + interface.go 接口定义
+  data/model/           # 数据库模型
+  data/query/           # GORM 查询逻辑
+  data/cache/           # Redis 缓存逻辑
+  data/raw/             # 原生 SQL 查询（复杂场景）
+  data/repository.go    # Repository 实现
+  middleware/           # Gin 中间件
+  server/               # HTTP 服务器 + 路由注册
+  pkg/config/           # 配置加载
+  pkg/errors/           # 统一错误码
+  pkg/logger/           # Zap 日志封装
+  test/
+    unit/               # 单元测试（按 biz/data/api 分子目录）
+    integration/        # 集成测试（数据库/缓存/中间件）
+    fixtures/           # 测试数据与样例输入
+    helper/             # 测试辅助函数与测试工具
+```
+
+## 命名规范
+
+- 包名：小写单数，不用下划线（`user` 而非 `users`）
+- 结构体：PascalCase（`UserService`）
+- 接口：PascalCase，如 `UserRepository`，不加 `I` 前缀
+- 变量：camelCase，导出则 PascalCase
+- 常量：`UserStatusActive` 或 `MAX_RETRY_COUNT`，项目内统一
+- 函数：动词开头（`GetUserByID`、`CreateOrder`），避免 `Process`、`Handle`
+
+## 错误处理
+
+- 禁止用 panic/recover 处理业务错误
+- 使用 `internal/pkg/errors` 统一错误码：系统级 1000-1999，业务级按模块分段（2000+ 用户、3000+ 订单...）
+- 错误向上传递用 `fmt.Errorf("%w", err)` 保留错误链
+- API 层统一用 `response.HandleBusinessError()` 将业务错误映射为 HTTP 状态码
+
+## 日志规范
+
+- 必须使用 Zap 结构化日志，禁止 `fmt.Printf` / `log.Println`
+- 所有日志包含 TraceID
+- 日志级别：Debug（开发）、Info（正常流程）、Warn（可恢复异常）、Error（操作失败）
+- 禁止记录密码、Token、身份证号等敏感信息
+
+## 数据库规范
+
+- 90% 场景用 GORM，复杂查询/统计报表用原生 SQL（放 `data/raw/`）
+- 所有 SQL 通过 Repository 接口暴露，禁止在 Biz 层拼接 SQL
+- 使用迁移脚本管理 schema 变更，禁止手动执行 DDL
+- 合理使用索引，命名规范 `idx_table_column`
+- GORM 查询必须传 `ctx`：`db.WithContext(ctx)`
+
+## API 设计
+
+- RESTful 风格，资源用复数名词（`/api/v1/users`）
+- HTTP 方法语义：GET 查询、POST 创建、PUT 全量更新、PATCH 部分更新、DELETE 删除
+- 参数绑定必须用强类型结构体 + `binding` tag，禁止 `map[string]interface{}`
+- 统一响应格式：`{"code": 0, "msg": "success", "data": {}, "trace_id": ""}`
+- 所有 Handler 必须添加 Swagger 注释
+
+## 中间件
+
+所有请求经过以下中间件链：Trace → CORS → Logging → Recovery
+
+## 配置规范
+
+- 使用 Viper 加载 YAML 配置，敏感信息用 `${ENV_VAR}` 占位符从环境变量读取
+- 禁止在代码或配置文件中硬编码密码/密钥
+- 不同环境使用不同配置文件：`config.yaml`、`config-dev.yaml`、`config-prod.yaml`
+
+## Docker 部署
+
+- 所有环境统一 Docker 容器化部署
+- Dockerfile 必须多阶段构建，运行阶段用 Alpine 镜像
+- Docker Compose 所有服务配置 healthcheck
+- 敏感信息通过 `.env` 传入，`.env` 加入 `.gitignore`
+- 生产环境禁止使用 `latest` 标签
+
+## 测试规范
+
+- 单元测试覆盖 Biz 层，使用 gomock 模拟 Repository
+- 集成测试覆盖 Data 层，连接真实数据库
+- 业务层代码覆盖率不低于 60%
+- 测试文件命名统一为 `*_test.go`
+- 单元测试优先就近放置（与被测文件同目录）；跨模块复杂场景放在 `internal/test/unit/`
+- 集成测试统一放在 `internal/test/integration/`，并按模块拆分子目录（如 `user/`、`order/`）
+- 公共测试夹具、构造器与 mock 数据统一放在 `internal/test/fixtures/` 与 `internal/test/helper/`
+
+## 代码质量
+
+- 提交前必须通过 `golangci-lint run ./...`
+- 启用 linter：gofmt、goimports、errcheck、staticcheck、revive、govet、gosec
