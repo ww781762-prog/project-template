@@ -1,0 +1,11 @@
+.git
+.gitignore
+.env
+*.md
+docs/
+test/
+bin/
+coverage.out
+docker-compose.yml
+.golangci.yml
+.cursor/

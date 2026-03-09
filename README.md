@@ -1,146 +1,111 @@
-# 项目模板
+# project-template
 
-基于 Go + Gin + GORM 后端 和 Vue 3 + Vben Admin + Element Plus 前端的全栈项目模板。
+前后端分离项目模板，包含：
+
+- `backend`：Go + Gin + Gorm + Redis 的后端骨架
+- `frontend`：Vue 3 + TypeScript + Vben Admin（Ant Design Vue）的前端骨架
+
+适合作为中后台项目的快速起步模板，在此基础上扩展业务模块。
 
 ## 技术栈
 
-### 后端
+### 后端（`backend`）
 
-| 技术 | 用途 |
-|------|------|
-| Go + Gin | Web 框架 |
-| GORM + MySQL | ORM 与数据库 |
-| Viper + godotenv | 配置管理 |
-| Zap | 结构化日志 |
-| HMAC-SHA256 | API 签名认证 |
+- Go `1.25+`
+- Gin
+- Gorm（MySQL）
+- Redis
+- Zap（结构化日志）
+- Viper（配置加载与环境变量替换）
 
-### 前端
+### 前端（`frontend`）
 
-| 技术 | 用途 |
-|------|------|
-| Vue 3 + TypeScript | 前端框架 |
-| Vben Admin 5.x | 后台管理脚手架 |
-| Element Plus | UI 组件库 |
-| Vite | 构建工具 |
-| Pinia | 状态管理 |
-| Vue Router | 路由 |
+- Node `>=20.19.0`
+- pnpm `>=10`
+- Vue 3 + TypeScript
+- Vite
+- Pinia + Vue Router
+- Ant Design Vue + Vben 生态包
 
 ## 目录结构
 
-```
+```text
 project-template/
-├── backend/                    # Go 后端
-│   ├── main.go                 # 入口：初始化 DB、启动服务
-│   ├── config.go               # Viper 配置加载
-│   ├── config.yaml             # 默认配置文件
-│   ├── router.go               # 路由注册（Repository → Service → Handler）
-│   ├── go.mod
-│   ├── logger/                 # Zap 日志封装
-│   ├── middleware/             # CORS / API Key 认证 / 限流
-│   ├── handlers/               # HTTP 控制器 + 统一响应
-│   ├── dto/                    # 请求/响应数据传输对象
-│   ├── models/                 # GORM 数据模型
-│   ├── repository/             # 数据访问层（接口 + 实现）
-│   └── service/                # 业务逻辑层（接口 + 实现）
-│
-└── frontend/                   # Vue 前端（Vben Admin monorepo）
-    └── apps/web-ele/           # Element Plus 版本应用
-        ├── vite.config.mts     # Vite 配置（proxy 到后端）
-        ├── .env*               # 环境变量
-        └── src/
-            ├── main.ts         # 应用入口
-            ├── bootstrap.ts    # Vue 应用启动
-            ├── app.vue         # 根组件
-            ├── preferences.ts  # Vben 偏好覆盖
-            ├── api/            # API 请求层
-            ├── router/         # 路由配置
-            ├── views/          # 页面组件
-            ├── adapter/        # Vben 表单组件适配
-            ├── layouts/        # 布局
-            ├── locales/        # 国际化
-            ├── store/          # Pinia Store
-            └── utils/          # 工具函数
+├── backend/
+│   ├── cmd/app_server/         # 后端入口
+│   ├── configs/                # config.yaml / dev / prod
+│   ├── internal/               # 业务代码（api/biz/data/middleware/pkg/server）
+│   ├── .env.example            # 环境变量示例
+│   └── Makefile
+├── frontend/
+│   ├── apps/web-antd/          # 主前端应用
+│   ├── packages/               # 共享包
+│   └── package.json
+└── .cursor/rules/              # AI 协作规则
 ```
 
-## 快速开始
+## 环境准备
+
+1. 必须使用 Docker / Docker Compose 运行后端依赖与服务（MySQL、Redis、backend）。
+2. 进入 `backend` 后先准备环境变量文件（基于 `.env.example`）：
+
+```bash
+cd backend
+cp .env.example .env
+# 按需修改 .env 中的 DB_PASSWORD / REDIS_PASSWORD / JWT_SECRET
+```
+
+> 说明：`docker-compose.yml` 会读取 `backend/.env` 中的变量注入到容器。
+
+## 快速启动
+
+### 1) 启动后端
+
+```bash
+cd backend
+docker compose up -d --build
+```
+
+默认监听地址可在 `backend/configs/config*.yaml` 中配置（默认 `0.0.0.0:8080`）。
+
+### 2) 启动前端
+
+```bash
+cd frontend
+pnpm install
+pnpm dev:antd
+```
+
+前端开发默认端口来自 `frontend/apps/web-antd/.env.development`（当前为 `5666`）。
+
+## 常用命令
 
 ### 后端
 
 ```bash
 cd backend
-
-# 复制环境变量
-cp .env.example .env
-# 编辑 .env 填入实际的 MySQL 连接信息
-
-# 下载依赖
-go mod tidy
-
-# 启动服务（默认监听 :8080）
-go run .
+docker compose up -d --build    # 构建并启动（部署/开发）
+docker compose ps               # 查看容器状态
+docker compose logs -f app      # 查看后端服务日志
+docker compose restart app      # 重启后端服务
+docker compose down             # 停止并移除容器
 ```
 
 ### 前端
 
-前端基于 [Vben Admin 5.x](https://github.com/vbenjs/vue-vben-admin) monorepo。
-
 ```bash
-# 1. 克隆 Vben Admin 脚手架
-git clone https://github.com/vbenjs/vue-vben-admin.git frontend
 cd frontend
-
-# 2. 用模板文件覆盖 apps/web-ele 目录
-#    将 project-template/frontend/apps/web-ele 下的文件复制到对应位置
-
-# 3. 安装依赖
-pnpm install
-
-# 4. 启动开发服务器
-pnpm dev:ele
+pnpm dev:antd          # 启动主应用
+pnpm lint              # lint
+pnpm check:type        # 类型检查
+pnpm test:unit         # 单元测试（vitest）
+pnpm test:e2e          # E2E 测试（playwright）
+pnpm build:app         # 构建 web-antd
 ```
 
-开发服务器启动后访问 http://localhost:5777，Vite 会自动将 `/api` 请求代理到后端 `http://127.0.0.1:8080`。
+## 开发规范（已落地）
 
-## 核心模式说明
+- 后端规则：`.cursor/rules/backend-rules.mdc`
+- 前端规则：`.cursor/rules/frontend-rules.mdc`
 
-### 后端分层架构
-
-```
-请求 → middleware → handler → service → repository → DB
-                       ↕          ↕
-                      dto       models
-```
-
-- **Handler**：接收请求、参数绑定校验、调用 Service、返回统一响应
-- **Service**：业务逻辑，接收/返回 DTO
-- **Repository**：数据访问，接口 + 实现解耦
-
-### 新增业务模块
-
-1. `models/` 下新增 GORM 模型
-2. `dto/` 下新增请求/响应结构体
-3. `repository/` 下新增仓储接口和实现
-4. `service/` 下新增业务逻辑
-5. `handlers/` 下新增控制器
-6. `router.go` 中注册路由
-7. `main.go` 的 `AutoMigrate` 中添加新模型
-
-### 前端新增页面
-
-1. `src/api/` 下新增 API 文件
-2. `src/views/` 下新增页面组件
-3. `src/router/routes/modules/` 下新增路由模块
-
-### API 认证
-
-前后端通过 HMAC-SHA256 签名认证：
-- 前端：`utils/apiAuth.ts` 生成 `X-API-Key` / `X-Timestamp` / `X-Signature` 请求头
-- 后端：`middleware/auth.go` 验证签名
-
-**重要**：使用前请修改 `API_KEY` 和 `API_SECRET`，前后端保持一致。
-
-## 使用须知
-
-- 后端 `config.yaml` 中的敏感信息（数据库密码、密钥等）应通过 `.env` 环境变量覆盖
-- 前端 `utils/apiAuth.ts` 中的密钥需要与后端 `config.yaml` / `.env` 保持一致
-- 生产环境建议使用 Nginx 反向代理前端静态文件，并将 `/api` 转发到后端服务
+建议在开发前先阅读对应规则，确保架构、错误处理、测试与代码风格一致。

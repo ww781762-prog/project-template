@@ -1,0 +1,36 @@
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  enable:
+    - gofmt
+    - goimports
+    - errcheck
+    - staticcheck
+    - revive
+    - gosimple
+    - govet
+    - ineffassign
+    - typecheck
+    - unused
+    - gosec
+
+linters-settings:
+  govet:
+    check-shadowing: true
+  errcheck:
+    check-type-assertions: true
+  revive:
+    rules:
+      - name: var-naming
+      - name: package-comments
+      - name: exported
+  gosec:
+    excludes:
+      - G104
+
+issues:
+  exclude-use-default: false
+  max-issues-per-linter: 0
+  max-same-issues: 0

@@ -1,0 +1,35 @@
+# Binaries
+bin/
+app_server
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test
+coverage.out
+*.test
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+
+# Logs
+logs/
+*.log
+
+# Vendor (if not using)
+# vendor/
+
+# Build
+tmp/
